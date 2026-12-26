@@ -6,11 +6,14 @@ import csv
 import json
 import random
 import signal
+import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 import torch
+import yaml
 
 from engine.model import ChessEvalNet
 from evolution import trainer as trainer_mod
@@ -347,3 +350,85 @@ def test_infinite_generations_cli_and_graceful_sigterm(
     assert (ckpt_dir / "metrics.csv").exists()
     status = json.loads((ckpt_dir / "status.json").read_text(encoding="utf-8"))
     assert status["generation"] == 1
+
+
+def test_max_hours_time_budget_graceful_exit(tmp_path: Path) -> None:
+    """Verify --generations 0 --max-hours 0.0001 finishes >=1 gen, saves checkpoints, and exits 0."""
+    args_default = parse_args([])
+    assert args_default.max_hours == pytest.approx(0.0)
+    args_budget = parse_args(["--generations", "0", "--max-hours", "11.0"])
+    assert args_budget.generations == 0
+    assert args_budget.max_hours == pytest.approx(11.0)
+
+    ckpt_dir = tmp_path / "budget_ckpt"
+    cfg = _make_mini_config(ckpt_dir)
+    cfg["tournament"]["rounds"] = 1
+    cfg["tournament"]["max_plies"] = 16
+    cfg["evaluation"]["eval_on_gen_one"] = True
+    cfg["evaluation"]["eval_random_games"] = 2
+
+    cfg_path = tmp_path / "mini_budget.yaml"
+    cfg_path.write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
+
+    project_root = Path(__file__).resolve().parent.parent
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "evolution.trainer",
+            "--config",
+            str(cfg_path),
+            "--checkpoint-dir",
+            str(ckpt_dir),
+            "--no-resume",
+            "--generations",
+            "0",
+            "--max-hours",
+            "0.0001",
+            "--device",
+            "cpu",
+            "--workers",
+            "1",
+        ],
+        cwd=str(project_root),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert proc.returncode == 0, f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}"
+    assert "[TimeBudget]" in proc.stdout
+
+    latest_file = ckpt_dir / "latest_gen.pt"
+    best_file = ckpt_dir / "best_model.pt"
+    metrics_file = ckpt_dir / "metrics.csv"
+    status_file = ckpt_dir / "status.json"
+    assert latest_file.exists()
+    assert best_file.exists()
+    assert metrics_file.exists()
+    assert status_file.exists()
+
+    gen_loaded, pop_loaded, _, _ = load_checkpoint(
+        latest_file, device=torch.device("cpu")
+    )
+    assert gen_loaded >= 1
+    assert len(pop_loaded) == 4
+
+    best_payload = torch.load(best_file, map_location="cpu", weights_only=False)
+    assert best_payload["generation"] == gen_loaded
+
+    status = json.loads(status_file.read_text(encoding="utf-8"))
+    assert status["generation"] == gen_loaded
+
+    with open(metrics_file, "r", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == gen_loaded
+    assert int(rows[-1]["generation"]) == gen_loaded
+
+    # Sanity-check Kaggle notebook JSON validity
+    kaggle_nb = json.loads(
+        (project_root / "notebooks" / "kaggle_train.ipynb").read_text(encoding="utf-8")
+    )
+    assert kaggle_nb["nbformat"] == 4
+    code_cells = [c for c in kaggle_nb["cells"] if c["cell_type"] == "code"]
+    assert len(code_cells) == 5

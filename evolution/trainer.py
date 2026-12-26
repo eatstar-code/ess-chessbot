@@ -253,10 +253,12 @@ def train(
     generations_override: Optional[int] = None,
     device_override: Optional[str] = None,
     workers_override: Optional[int] = None,
+    max_hours: float = 0.0,
 ) -> Path:
     """Execute the zero-base evolutionary training loop.
 
-    Supports `--generations 0` for continuous 24/7 training, CPU multiprocessing
+    Supports `--generations 0` for continuous 24/7 training, `--max-hours`
+    time-budget graceful exit (e.g., Kaggle 12h sessions), CPU multiprocessing
     via `num_workers` / `workers_override`, and graceful `SIGTERM`/`SIGINT`
     shutdown that finishes and saves the current generation before exiting.
 
@@ -264,6 +266,10 @@ def train(
         Path to the checkpoint directory containing `latest_gen.pt`,
         `best_model.pt`, `metrics.csv`, and `status.json`.
     """
+    session_start = time.perf_counter()
+    max_hours_val = max(0.0, float(max_hours))
+    max_session_sec = max_hours_val * 3600.0 if max_hours_val > 0.0 else 0.0
+
     bot_name = str(config.get("bot_name", DEFAULT_BOT_NAME))
     device = get_device(device_override or config.get("device", "auto"))
     seed = int(config.get("seed", 42))
@@ -333,6 +339,7 @@ def train(
     random_bot_elo = float(eval_cfg.get("random_bot_elo", RANDOM_BOT_ELO))
 
     target_label = "inf" if infinite_mode else str(total_generations)
+    budget_label = f", max_hours={max_hours_val:.2f}h" if max_session_sec > 0.0 else ""
 
     start_gen = 1
     if should_resume and latest_file.exists():
@@ -366,7 +373,8 @@ def train(
 
         print(
             f"[Resume] {bot_name} loaded {latest_file} (completed gen {last_gen}). "
-            f"Resuming from gen {start_gen} -> {target_label} on {device} (workers={num_workers}).",
+            f"Resuming from gen {start_gen} -> {target_label} on {device} "
+            f"(workers={num_workers}{budget_label}).",
             flush=True,
         )
     else:
@@ -388,7 +396,7 @@ def train(
         print(
             f"[Init] {bot_name} created {pop_size} zero-base ChessEvalNet agents "
             f"({population[0].num_parameters():,} params each) on {device} "
-            f"(target={target_label}, workers={num_workers}).",
+            f"(target={target_label}, workers={num_workers}{budget_label}).",
             flush=True,
         )
 
@@ -625,6 +633,22 @@ def train(
                     )
                     break
 
+                if max_session_sec > 0.0:
+                    session_elapsed_sec = time.perf_counter() - session_start
+                    projected_next_sec = session_elapsed_sec + gen_duration_sec
+                    if (
+                        session_elapsed_sec >= max_session_sec
+                        or projected_next_sec > max_session_sec
+                    ):
+                        print(
+                            f"[TimeBudget] Session elapsed {session_elapsed_sec:.1f}s "
+                            f"(last gen {gen_duration_sec:.1f}s, projected next {projected_next_sec:.1f}s) "
+                            f"reached limit {max_session_sec:.1f}s ({max_hours_val}h). "
+                            f"Saved generation {gen} checkpoints safely; exiting cleanly.",
+                            flush=True,
+                        )
+                        break
+
                 gen += 1
     finally:
         for sig, prev_handler in saved_handlers.items():
@@ -679,6 +703,12 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         default=None,
         help="Number of CPU worker processes for parallel games (overrides config.yaml num_workers)",
     )
+    parser.add_argument(
+        "--max-hours",
+        type=float,
+        default=0.0,
+        help="Maximum session duration in hours before graceful exit (0.0 = unlimited)",
+    )
     return parser.parse_args(argv)
 
 
@@ -692,6 +722,7 @@ def main(argv: Optional[List[str]] = None) -> None:
         generations_override=args.generations,
         device_override=args.device,
         workers_override=args.workers,
+        max_hours=args.max_hours,
     )
 
 
