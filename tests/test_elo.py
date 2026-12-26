@@ -165,7 +165,10 @@ def test_elo_comparison_csv_auto_init_and_preservation(tmp_path: Path) -> None:
 
 def test_config_yaml_defaults() -> None:
     cfg = load_config(PROJECT_ROOT / "config.yaml")
-    assert cfg["tournament"]["max_plies"] == 180
+    assert cfg["tournament"]["rounds"] == 6
+    assert cfg["tournament"]["max_plies"] == 240
+    assert cfg["evolution"]["elite_ratio"] == pytest.approx(0.125)
+    assert cfg["evolution"]["mutation_std"] == pytest.approx(0.08)
     assert cfg["evaluation"]["eval_on_gen_one"] is True
     assert cfg["evaluation"]["eval_interval"] == 5
     assert cfg["evaluation"]["hof_interval"] == 10

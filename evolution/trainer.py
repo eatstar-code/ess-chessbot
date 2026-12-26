@@ -306,10 +306,10 @@ def train(
         else evo_cfg.get("num_generations", 50)
     )
     infinite_mode = total_generations <= 0
-    elite_ratio = float(evo_cfg.get("elite_ratio", 0.25))
+    elite_ratio = float(evo_cfg.get("elite_ratio", 0.125))
     survival_ratio = float(evo_cfg.get("survival_ratio", 0.5))
     mutation_rate = float(evo_cfg.get("mutation_rate", 0.15))
-    mutation_std = float(evo_cfg.get("mutation_std", 0.05))
+    mutation_std = float(evo_cfg.get("mutation_std", 0.08))
     crossover_rate = float(evo_cfg.get("crossover_rate", 0.3))
 
     depth = int(search_cfg.get("depth", 2))
@@ -318,8 +318,8 @@ def train(
     max_batch_size = int(search_cfg.get("max_batch_size", 4096))
 
     pairing = str(tourn_cfg.get("pairing", "swiss"))
-    rounds = int(tourn_cfg.get("rounds", 4))
-    max_plies = int(tourn_cfg.get("max_plies", 180))
+    rounds = int(tourn_cfg.get("rounds", 6))
+    max_plies = int(tourn_cfg.get("max_plies", 240))
     num_workers = max(
         1,
         int(
