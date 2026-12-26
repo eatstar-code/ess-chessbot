@@ -1,0 +1,46 @@
+# ESS CHESSBOT - Zero-Base Evolutionary Chess AI Configuration
+
+bot_name: "ESS CHESSBOT"
+device: "auto" # "auto", "cuda", or "cpu"
+seed: 42
+
+model:
+  in_channels: 18 # 12 piece planes + 1 turn + 4 castling + 1 en passant
+  conv_channels: 16 # Lightweight conv channels for fast neuroevolution
+  head_channels: 8
+  hidden_dim: 32
+
+search:
+  depth: 2 # Default alpha-beta search depth
+  tie_break_eps: 0.0001 # Micro tie-breaker epsilon for equal root evaluations
+  temperature: 0.0 # Optional softmax sampling temperature at root (0.0 = greedy + tie_break_eps)
+  max_batch_size: 4096 # Max leaf boards per forward pass chunk
+
+tournament:
+  pairing: "swiss" # "swiss" or "random"
+  rounds: 4 # Number of tournament rounds per generation
+  max_plies: 180 # Early move limit in half-moves (plies); adjudicated as draw (0.5) if reached
+  num_workers: 1 # CPU worker processes for parallel games (1 = single-process; override via --workers)
+
+evolution:
+  population_size: 16 # Number of individuals in the population
+  num_generations: 50 # Total generations to train
+  elite_ratio: 0.25 # Top K% preserved unchanged as elites
+  survival_ratio: 0.5 # Top fraction eligible as parents for next generation
+  mutation_rate: 0.15 # Probability of mutating each weight element
+  mutation_std: 0.05 # Standard deviation of Gaussian weight mutation
+  crossover_rate: 0.3 # Probability of crossing over two surviving parents
+
+evaluation:
+  eval_interval: 5 # Evaluate best model vs fixed anchors every N generations
+  eval_on_gen_one: true # Always evaluate generation 1 for initial random-bot winrate & absolute Elo baseline
+  eval_random_games: 20 # Number of games against random bot anchor (elo=400.0, half White, half Black)
+  eval_max_plies: 180 # Max plies for fixed-anchor evaluation games
+  hof_interval: 10 # Save best model snapshot to hall_of_fame/ every N generations (Elo frozen on save)
+  hof_max_anchors: 3 # Max number of recent Hall of Fame snapshots used as fixed Elo anchors
+  hof_eval_games: 10 # Number of games against each Hall of Fame anchor (half White, half Black)
+  random_bot_elo: 400.0 # Fixed absolute Elo anchor for uniform-random bot
+
+checkpoint:
+  checkpoint_dir: "checkpoints" # Local default; override with Google Drive path in Colab
+  auto_resume: true # Automatically resume from latest_gen.pt if present

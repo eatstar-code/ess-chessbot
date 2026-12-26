@@ -1,0 +1,41 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Model weights & training checkpoints
+*.pt
+*.pth
+checkpoints/
+checkpoints_*/
+hall_of_fame/
+metrics.csv
+status.json
+elo_comparison.csv
+
+# Secret tokens & local credentials
+.env
+.env.*
+*.secret
+*.key
+*.pem
+*token*
+secrets.yaml
+secrets.yml
+secrets.json
+lichess_bot_config.yml
+
+# Jupyter & OS clutter
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
