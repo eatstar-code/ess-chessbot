@@ -18,17 +18,17 @@ search:
 
 tournament:
   pairing: "swiss" # "swiss" or "random"
-  rounds: 4 # Number of tournament rounds per generation
-  max_plies: 180 # Early move limit in half-moves (plies); adjudicated as draw (0.5) if reached
+  rounds: 6 # Number of tournament rounds per generation (48 games/gen for pop 16)
+  max_plies: 240 # Early move limit in half-moves (plies = 120 moves); adjudicated as draw (0.5) if reached
   num_workers: 1 # CPU worker processes for parallel games (1 = single-process; override via --workers)
 
 evolution:
   population_size: 16 # Number of individuals in the population
   num_generations: 50 # Total generations to train
-  elite_ratio: 0.25 # Top K% preserved unchanged as elites
+  elite_ratio: 0.125 # Top K% preserved unchanged as elites (top 2 of 16)
   survival_ratio: 0.5 # Top fraction eligible as parents for next generation
   mutation_rate: 0.15 # Probability of mutating each weight element
-  mutation_std: 0.05 # Standard deviation of Gaussian weight mutation
+  mutation_std: 0.08 # Standard deviation of Gaussian weight mutation
   crossover_rate: 0.3 # Probability of crossing over two surviving parents
 
 evaluation:
